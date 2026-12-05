@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Result - {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">{{ quiz.title }} - attempt {{ attempt.attempt_no }}</h4>
+    {% if user.role == 'instructor' %}
+    <a href="{{ url_for('grading.gradebook', course_id=quiz.course_id, quiz_id=quiz.id) }}" class="btn btn-outline-secondary btn-sm">Back to gradebook</a>
+    {% else %}
+    <a href="{{ url_for('quiz.course_quizzes', course_id=quiz.course_id) }}" class="btn btn-outline-secondary btn-sm">Back to quizzes</a>
+    {% endif %}
+</div>
+
+{% if user.role == 'instructor' %}
+<p class="text-muted">Student: {{ attempt.student.full_name }} ({{ attempt.student.email }})</p>
+{% endif %}
+
+{% if not visible %}
+<div class="alert alert-info">
+    Your attempt was submitted on {{ attempt.submitted_at|dt }}.
+    Results will be shown after {{ quiz.close_time|dt }}.
+</div>
+{% else %}
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <h5>Score: {{ attempt.score|round(1) }} / {{ attempt.max_score|round(1) }} ({{ attempt.percent }}%)</h5>
+        {% if attempt.status == 'Pending Grading' %}
+            <span class="badge bg-warning text-dark">Pending grading - short answers still have to be marked by the instructor</span>
+        {% elif attempt.passed %}
+            <span class="badge bg-success">Passed</span>
+        {% else %}
+            <span class="badge bg-danger">Not passed (passing score {{ quiz.passing_score|round(1) }}%)</span>
+        {% endif %}
+        {% if attempt.auto_submitted %}<span class="badge bg-secondary">Submitted automatically when time ended</span>{% endif %}
+    </div>
+</div>
+
+<table class="table bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Correct answer</th><th>Points</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+        <tr class="{{ 'table-success' if r.is_correct else ('table-light' if r.manual else 'table-danger') }}">
+            <td>{{ loop.index }}</td>
+            <td>{{ r.text }}<br><small class="text-muted">{{ r.type }}</small></td>
+            <td>{{ r.given }}</td>
+            <td>{{ r.correct }}</td>
+            <td>{{ r.points|round(1) }} / {{ r.max }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}
