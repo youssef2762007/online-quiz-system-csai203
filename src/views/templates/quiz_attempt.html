@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-light py-2">
+    <h4 class="mb-0">{{ quiz.title }}</h4>
+    <span class="badge bg-dark fs-6">Time left: <span id="timer">--:--</span></span>
+</div>
+{% if quiz.instructions %}<div class="alert alert-secondary">{{ quiz.instructions }}</div>{% endif %}
+
+<form method="POST" id="quizForm" action="{{ url_for('attempt.submit_attempt', attempt_id=attempt.id) }}">
+    {% for item in questions %}
+    {% set c = item.content %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between">
+                <h6>Question {{ loop.index }}</h6><small class="text-muted">{{ c.points }} pt</small>
+            </div>
+            <p>{{ c.question_text }}</p>
+            {% if c.qtype == 'sa' %}
+                <textarea name="q_{{ item.id }}" class="form-control answer" rows="3" placeholder="Write your answer"></textarea>
+            {% else %}
+                {% for letter, text in c.option_list() %}
+                <div class="form-check">
+                    <input class="form-check-input answer" type="radio" name="q_{{ item.id }}" id="q{{ item.id }}{{ letter }}" value="{{ letter }}">
+                    <label class="form-check-label" for="q{{ item.id }}{{ letter }}">{{ text }}</label>
+                </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-success mb-4">Submit quiz</button>
+</form>
+
+<script>
+var remaining = {{ remaining }};
+var form = document.getElementById('quizForm');
+var submitting = false;
+
+function show() {
+    var m = Math.floor(remaining / 60), s = remaining % 60;
+    document.getElementById('timer').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+show();
+setInterval(function () {
+    if (remaining > 0) { remaining--; show(); }
+    if (remaining === 0 && !submitting) { submitting = true; form.submit(); }   // time is over
+}, 1000);
+
+form.addEventListener('submit', function (e) {
+    if (submitting) { return; }
+    var names = {}, answered = {};
+    document.querySelectorAll('.answer').forEach(function (el) {
+        names[el.name] = true;
+        if ((el.type === 'radio' && el.checked) || (el.type !== 'radio' && el.value.trim() !== '')) { answered[el.name] = true; }
+    });
+    var missing = Object.keys(names).length - Object.keys(answered).length;
+    if (missing > 0 && !confirm('You have ' + missing + ' unanswered question(s). Submit anyway?')) {
+        e.preventDefault();
+    }
+});
+</script>
+{% endblock %}

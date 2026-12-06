@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Manage quiz - {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">{{ quiz.title }}
+        <span class="badge {{ 'bg-success' if quiz.is_published else 'bg-secondary' }}">{{ 'Published' if quiz.is_published else 'Draft' }}</span>
+    </h4>
+    <div>
+        <a href="{{ url_for('grading.gradebook', course_id=course.id, quiz_id=quiz.id) }}" class="btn btn-outline-dark btn-sm">Gradebook</a>
+        <a href="{{ url_for('quiz.course_quizzes', course_id=course.id) }}" class="btn btn-outline-secondary btn-sm">Back</a>
+    </div>
+</div>
+
+<div class="row">
+<div class="col-lg-5 mb-4">
+    <div class="card shadow-sm">
+        <div class="card-header fw-bold">Quiz settings</div>
+        <div class="card-body">
+        <form method="POST" action="{{ url_for('quiz.setup_quiz', course_id=course.id, quiz_id=quiz.id) }}">
+            <div class="mb-2"><label class="form-label">Title</label>
+                <input type="text" name="title" class="form-control" value="{{ quiz.title }}" required></div>
+            <div class="mb-2"><label class="form-label">Instructions</label>
+                <textarea name="instructions" class="form-control" rows="2">{{ quiz.instructions }}</textarea></div>
+            <div class="row g-2 mb-2">
+                <div class="col-6"><label class="form-label">Time limit (min)</label>
+                    <input type="number" name="time_limit" min="1" class="form-control" value="{{ quiz.time_limit_minutes }}" required></div>
+                <div class="col-6"><label class="form-label">Max attempts</label>
+                    <input type="number" name="max_attempts" min="1" class="form-control" value="{{ quiz.max_attempts }}" required></div>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6"><label class="form-label">Opens</label>
+                    <input type="datetime-local" name="open_time" class="form-control" value="{{ quiz.open_time|input_dt }}"></div>
+                <div class="col-6"><label class="form-label">Closes</label>
+                    <input type="datetime-local" name="close_time" class="form-control" value="{{ quiz.close_time|input_dt }}"></div>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6"><label class="form-label">Passcode (optional)</label>
+                    <input type="text" name="passcode" class="form-control" value="{{ quiz.passcode or '' }}"></div>
+                <div class="col-6"><label class="form-label">Passing score (%)</label>
+                    <input type="number" name="passing_score" min="0" max="100" step="any" class="form-control" value="{{ quiz.passing_score|round(1) }}"></div>
+            </div>
+            <div class="mb-3"><label class="form-label">Show results to students</label>
+                <select name="result_release" class="form-select">
+                    <option value="immediate" {{ 'selected' if quiz.result_release == 'immediate' }}>Immediately after submission</option>
+                    <option value="after_close" {{ 'selected' if quiz.result_release == 'after_close' }}>Only after the closing time</option>
+                </select></div>
+            <div class="d-flex gap-2">
+                <button type="submit" name="action" value="save" class="btn btn-primary btn-sm">Save draft</button>
+                {% if quiz.is_published %}
+                <button type="submit" name="action" value="unpublish" class="btn btn-outline-secondary btn-sm">Unpublish</button>
+                <button type="submit" name="action" value="publish" class="btn btn-success btn-sm">Save &amp; keep published</button>
+                {% else %}
+                <button type="submit" name="action" value="publish" class="btn btn-success btn-sm">Save &amp; publish</button>
+                {% endif %}
+            </div>
+        </form>
+        </div>
+    </div>
+</div>
+
+<div class="col-lg-7">
+    <h5>Questions ({{ quiz.questions|length }}) - total {{ quiz.total_points() }} points</h5>
+    {% for q in quiz.questions %}
+    <div class="card shadow-sm mb-2">
+        <div class="card-body py-2">
+            <div class="d-flex justify-content-between">
+                <div><span class="badge bg-info text-dark">{{ q.type_label }}</span>
+                    <strong class="ms-1">{{ q.question_text }}</strong></div>
+                <small class="text-muted">{{ q.points }} pt | v{{ q.version }}</small>
+            </div>
+            {% if q.qtype != 'sa' %}
+            <ul class="small mb-1">
+                {% for letter, text in q.option_list() %}
+                <li>{{ letter }}. {{ text }}{% if letter == q.correct_option %} <span class="text-success">(correct)</span>{% endif %}</li>
+                {% endfor %}
+            </ul>
+            {% elif q.expected_answer %}<div class="small text-muted">Expected: {{ q.expected_answer }}</div>{% endif %}
+
+            <details class="mt-1">
+                <summary class="small text-primary">Edit</summary>
+                <form method="POST" class="mt-2" action="{{ url_for('quiz.edit_question', course_id=course.id, quiz_id=quiz.id, question_id=q.id) }}">
+                    <input type="text" name="question_text" class="form-control form-control-sm mb-1" value="{{ q.question_text }}" required>
+                    {% if q.qtype == 'mcq' %}
+                    {% for letter in ['A','B','C','D'] %}
+                    <div class="input-group input-group-sm mb-1">
+                        <span class="input-group-text">{{ letter }}</span>
+                        <input type="text" name="option_{{ letter|lower }}" class="form-control" value="{{ q.option_text(letter) or '' }}">
+                    </div>
+                    {% endfor %}
+                    <select name="correct_option" class="form-select form-select-sm mb-1">
+                        {% for letter in ['A','B','C','D'] %}<option value="{{ letter }}" {{ 'selected' if q.correct_option == letter }}>Correct: {{ letter }}</option>{% endfor %}
+                    </select>
+                    {% elif q.qtype == 'tf' %}
+                    <select name="tf_correct" class="form-select form-select-sm mb-1">
+                        <option value="True" {{ 'selected' if q.correct_option == 'A' }}>Correct answer: True</option>
+                        <option value="False" {{ 'selected' if q.correct_option == 'B' }}>Correct answer: False</option>
+                    </select>
+                    {% else %}
+                    <input type="text" name="expected_answer" class="form-control form-control-sm mb-1" placeholder="Expected answer / grading guidance" value="{{ q.expected_answer or '' }}">
+                    {% endif %}
+                    <input type="text" name="explanation" class="form-control form-control-sm mb-1" placeholder="Explanation (optional)" value="{{ q.explanation or '' }}">
+                    <div class="input-group input-group-sm w-50 mb-1"><span class="input-group-text">Points</span>
+                        <input type="number" name="points" min="1" class="form-control" value="{{ q.points }}"></div>
+                    <button type="submit" class="btn btn-sm btn-primary">Save changes (new version)</button>
+                </form>
+            </details>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-secondary">No questions yet. Add the first one below.</div>
+    {% endfor %}
+
+    <div class="card shadow-sm mt-3">
+        <div class="card-header fw-bold">Add a question</div>
+        <div class="card-body">
+        <form method="POST" action="{{ url_for('quiz.add_question', course_id=course.id, quiz_id=quiz.id) }}">
+            <select name="qtype" id="qtype" class="form-select mb-2" onchange="showType()">
+                <option value="mcq">Multiple choice</option>
+                <option value="tf">True / False</option>
+                <option value="sa">Short answer</option>
+            </select>
+            <textarea name="question_text" class="form-control mb-2" rows="2" placeholder="Question text" required></textarea>
+
+            <div id="box-mcq">
+                {% for letter in ['A','B','C','D'] %}
+                <div class="input-group input-group-sm mb-1"><span class="input-group-text">{{ letter }}</span>
+                    <input type="text" name="option_{{ letter|lower }}" class="form-control" placeholder="Option {{ letter }}{{ ' (optional)' if letter in ['C','D'] }}"></div>
+                {% endfor %}
+                <select name="correct_option" class="form-select form-select-sm mb-2">
+                    <option value="">Correct option...</option>
+                    {% for letter in ['A','B','C','D'] %}<option value="{{ letter }}">{{ letter }}</option>{% endfor %}
+                </select>
+            </div>
+            <div id="box-tf" style="display:none">
+                <select name="tf_correct" class="form-select form-select-sm mb-2">
+                    <option value="">Correct answer...</option><option value="True">True</option><option value="False">False</option>
+                </select>
+            </div>
+            <div id="box-sa" style="display:none">
+                <input type="text" name="expected_answer" class="form-control form-control-sm mb-2" placeholder="Expected answer / grading guidance (optional)">
+            </div>
+
+            <input type="text" name="explanation" class="form-control form-control-sm mb-2" placeholder="Explanation (optional)">
+            <div class="input-group input-group-sm w-50 mb-2"><span class="input-group-text">Points</span>
+                <input type="number" name="points" min="1" value="1" class="form-control"></div>
+            <button type="submit" class="btn btn-primary btn-sm">Add question</button>
+        </form>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+function showType() {
+    var t = document.getElementById('qtype').value;
+    ['mcq', 'tf', 'sa'].forEach(function (k) {
+        document.getElementById('box-' + k).style.display = (k === t) ? 'block' : 'none';
+    });
+}
+</script>
+{% endblock %}

@@ -14,11 +14,13 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Email Address</label>
-                        <input type="email" name="email" class="form-control" required>
+                        <input type="email" name="email" class="form-control" placeholder="name@{{ domain }}" required>
+                        <div class="form-text">Use your university email.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Password</label>
-                        <input type="password" name="password" class="form-control" required>
+                        <input type="password" name="password" class="form-control" minlength="8" required>
+                        <div class="form-text">At least 8 characters, with letters and numbers.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Role</label>
