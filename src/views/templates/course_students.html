@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Students - {{ course.course_code }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">{{ course.course_code }} - enrolled students</h4>
+    <a href="{{ url_for('course.dashboard') }}" class="btn btn-outline-secondary btn-sm">Back</a>
+</div>
+{% if enrollments %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Enrolled on</th></tr></thead>
+    <tbody>
+    {% for e in enrollments %}
+        <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ e.student.full_name }}</td>
+            <td>{{ e.student.email }}</td>
+            <td>{{ e.enrolled_at|dt }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="alert alert-info">No students have enrolled in this course yet.</div>
+{% endif %}
+{% endblock %}

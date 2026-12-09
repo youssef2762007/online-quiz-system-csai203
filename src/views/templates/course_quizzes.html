@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Quizzes - {{ course.course_code }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">{{ course.course_code }} - Quizzes</h4>
+    <a href="{{ url_for('course.dashboard') }}" class="btn btn-outline-secondary btn-sm">Back</a>
+</div>
+
+{% if user.role == 'instructor' %}
+<form method="POST" action="{{ url_for('quiz.create_quiz', course_id=course.id) }}" class="card card-body shadow-sm mb-4">
+    <h6>Create a new quiz</h6>
+    <div class="row g-2">
+        <div class="col-md-6"><input type="text" name="title" class="form-control" placeholder="Quiz title" required></div>
+        <div class="col-md-3"><input type="number" name="time_limit" class="form-control" value="15" min="1" required></div>
+        <div class="col-md-3"><button type="submit" class="btn btn-primary w-100">Create (draft)</button></div>
+    </div>
+    <div class="form-text">Time limit is in minutes. You set the schedule, attempts and passcode on the next page.</div>
+</form>
+
+<ul class="list-group shadow-sm">
+    {% for quiz in quizzes %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+        <span>
+            <strong>{{ quiz.title }}</strong>
+            <span class="badge {{ 'bg-success' if quiz.is_published else 'bg-secondary' }}">{{ 'Published' if quiz.is_published else 'Draft' }}</span>
+            <small class="text-muted ms-2">{{ quiz.questions|length }} questions, {{ quiz.time_limit_minutes }} min</small>
+        </span>
+        <span>
+            <a href="{{ url_for('quiz.manage_quiz', course_id=course.id, quiz_id=quiz.id) }}" class="btn btn-sm btn-primary">Manage</a>
+            <a href="{{ url_for('grading.gradebook', course_id=course.id, quiz_id=quiz.id) }}" class="btn btn-sm btn-outline-dark">Gradebook</a>
+        </span>
+    </li>
+    {% else %}
+    <li class="list-group-item">No quizzes yet.</li>
+    {% endfor %}
+</ul>
+
+{% else %}
+{% for row in rows %}
+{% set quiz = row.quiz %}
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between">
+            <h5 class="card-title">{{ quiz.title }}</h5>
+            {% if row.state == 'open' %}<span class="badge bg-success align-self-start">Open</span>
+            {% elif row.state == 'not_open' %}<span class="badge bg-warning text-dark align-self-start">Not open yet</span>
+            {% else %}<span class="badge bg-secondary align-self-start">Closed</span>{% endif %}
+        </div>
+        {% if quiz.instructions %}<p class="text-muted small">{{ quiz.instructions }}</p>{% endif %}
+        <p class="small mb-2">
+            Time limit: {{ quiz.time_limit_minutes }} min |
+            Attempts: {{ row.used }} / {{ quiz.max_attempts }} |
+            Opens: {{ quiz.open_time|dt }} | Closes: {{ quiz.close_time|dt }}
+        </p>
+
+        {% if row.in_progress %}
+            <a href="{{ url_for('attempt.take_attempt', attempt_id=row.in_progress.id) }}" class="btn btn-warning btn-sm">Continue attempt</a>
+        {% elif row.state == 'open' and row.used < quiz.max_attempts %}
+            <form method="POST" action="{{ url_for('attempt.start_attempt', course_id=course.id, quiz_id=quiz.id) }}" class="d-flex gap-2">
+                {% if quiz.passcode %}<input type="text" name="passcode" class="form-control form-control-sm w-auto" placeholder="Passcode" required>{% endif %}
+                <button type="submit" class="btn btn-success btn-sm">Start quiz</button>
+            </form>
+        {% endif %}
+
+        {% for a in row.attempts if not a.in_progress %}
+            <div class="mt-2 small">
+                Attempt {{ a.attempt_no }} - submitted {{ a.submitted_at|dt }} -
+                <a href="{{ url_for('grading.attempt_result', attempt_id=a.id) }}">
+                    {% if row.results_visible %}View result{% else %}View status{% endif %}</a>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">There are no published quizzes in this course yet.</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

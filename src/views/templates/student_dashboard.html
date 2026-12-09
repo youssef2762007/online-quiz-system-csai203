@@ -1,0 +1,55 @@
+ {% extends "base.html" %}
+{% block title %}Student Dashboard - CSAI 203{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">My Enrolled Courses</h4>
+{% if enrolled_courses %}
+    <div class="row mb-5">
+        {% for course in enrolled_courses %}
+        <div class="col-md-4 mb-3">
+            <div class="card shadow-sm border-success h-100">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-success mb-2">{{ course.course_code }}</span>
+                        <h5 class="card-title">{{ course.title }}</h5>
+                        <p class="card-text text-muted small">{{ course.description or "No description provided." }}</p>
+                        <small class="text-muted d-block mb-3">Instructor: {{ course.instructor.full_name }}</small>
+                        <a href="{{ url_for('quiz.course_quizzes', course_id=course.id) }}" class="btn btn-primary btn-sm w-100 mb-2">Quizzes</a>
+                    </div>
+                    <form method="POST" action="{{ url_for('course.unenroll_course', course_id=course.id) }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">Unenroll</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-secondary mb-5">You are not enrolled in any courses yet.</div>
+{% endif %}
+
+<h4 class="mb-3">Available Courses</h4>
+{% if available_courses %}
+    <div class="row">
+        {% for course in available_courses %}
+        <div class="col-md-4 mb-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-primary mb-2">{{ course.course_code }}</span>
+                        <h5 class="card-title">{{ course.title }}</h5>
+                        <p class="card-text text-muted small">{{ course.description or "No description provided." }}</p>
+                        <small class="text-muted d-block mb-3">Instructor: {{ course.instructor.full_name }}</small>
+                    </div>
+                    <form method="POST" action="{{ url_for('course.enroll_course', course_id=course.id) }}">
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100">Enroll</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="alert alert-info">No more courses available to enroll in.</div>
+{% endif %}
+{% endblock %}
