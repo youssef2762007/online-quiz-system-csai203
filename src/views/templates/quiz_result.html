@@ -1,16 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Result - {{ quiz.title }}{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+<div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">{{ quiz.title }} - attempt {{ attempt.attempt_no }}</h4>
-    <div>
     {% if user.role == 'instructor' %}
-    {% if attempt.status != 'In Progress' %}<a href="{{ url_for('grading.grade_page', attempt_id=attempt.id) }}" class="btn btn-primary btn-sm">Grade / feedback</a>{% endif %}
     <a href="{{ url_for('grading.gradebook', course_id=quiz.course_id, quiz_id=quiz.id) }}" class="btn btn-outline-secondary btn-sm">Back to gradebook</a>
     {% else %}
     <a href="{{ url_for('quiz.course_quizzes', course_id=quiz.course_id) }}" class="btn btn-outline-secondary btn-sm">Back to quizzes</a>
     {% endif %}
-    </div>
 </div>
 
 {% if user.role == 'instructor' %}
@@ -37,23 +34,19 @@
     </div>
 </div>
 
-<div class="table-responsive-wrap">
 <table class="table bg-white shadow-sm">
-    <thead><tr><th>#</th><th>Question</th><th>Your answer</th>{% if rows and rows[0].correct is not none %}<th>Correct answer</th>{% endif %}<th>Points</th></tr></thead>
+    <thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Correct answer</th><th>Points</th></tr></thead>
     <tbody>
     {% for r in rows %}
         <tr class="{{ 'table-success' if r.is_correct else ('table-light' if r.manual else 'table-danger') }}">
             <td>{{ loop.index }}</td>
-            <td>{{ r.text }}<br><small class="text-muted">{{ r.type }}</small>
-                {% if r.explanation %}<div class="small mt-1"><strong>Explanation:</strong> {{ r.explanation }}</div>{% endif %}
-                {% if r.feedback %}<div class="small mt-1 text-primary"><strong>Instructor feedback:</strong> {{ r.feedback }}</div>{% endif %}</td>
+            <td>{{ r.text }}<br><small class="text-muted">{{ r.type }}</small></td>
             <td>{{ r.given }}</td>
-            {% if r.correct is not none %}<td>{{ r.correct }}</td>{% endif %}
-            <td>{% if r.manual and not r.graded %}<span class="text-muted">waiting</span>{% else %}{{ r.points|round(1) }}{% endif %} / {{ r.max|round(1) }}</td>
+            <td>{{ r.correct }}</td>
+            <td>{{ r.points|round(1) }} / {{ r.max }}</td>
         </tr>
     {% endfor %}
     </tbody>
 </table>
-</div>
 {% endif %}
 {% endblock %}

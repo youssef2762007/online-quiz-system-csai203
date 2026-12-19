@@ -26,10 +26,6 @@
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('bank.bank_page') }}">Question bank</a></li>
                     {% elif user %}
                     <li class="nav-item"><a class="nav-link" href="{{ url_for('course.dashboard') }}">My courses</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('grading.my_results') }}">My results</a></li>
-                    {% endif %}
-                    {% if user %}
-                    <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.password_page') }}">Change password</a></li>
                     {% endif %}
                 </ul>
                 <div class="d-flex align-items-center">

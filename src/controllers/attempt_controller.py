@@ -1,14 +1,30 @@
 import random
 
-from flask import current_app, flash, jsonify, redirect, render_template, request, url_for
-
-import repositories as repo
-from controllers.attempts import attempt_bp
-from controllers.security import login_required
-from models.quiz import QuizAttempt
-from services import quiz_policy
-from services.grading_service import grading_service
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
+from models import db
+from models.quiz import Quiz, QuizAttempt, AttemptAnswer
+from controllers.auth_controller import login_required
+from controllers.grading_controller import grade_attempt
 from utils import now
+
+attempt_bp = Blueprint("attempt", __name__)
+
+
+def auto_submit_if_expired(attempt):
+    """FR15 - the time is counted from the start time saved on the server,
+    so refreshing the page or changing the PC clock does not give extra time.
+    The answers that were autosaved on the server are the ones that get graded."""
+    if attempt.in_progress and attempt.remaining_seconds() == 0:
+        grade_attempt(attempt, auto=True)
+        return True
+    return False
+
+
+def get_own_attempt(user, attempt_id):
+    attempt = db.session.get(QuizAttempt, attempt_id)
+    if attempt and attempt.student_id == user.id:
+        return attempt
+    return None
 
 
 def create_answers(attempt, quiz):
@@ -24,9 +40,9 @@ def create_answers(attempt, quiz):
             letters = [letter for letter, _ in question.option_list()]
             random.shuffle(letters)
             order = "".join(letters)
-        repo.attempts.add_answer(attempt_id=attempt.id, question_id=question.id,
-                                 question_version=question.version, max_points=link.points,
-                                 position=position, option_order=order)
+        db.session.add(AttemptAnswer(attempt_id=attempt.id, question_id=question.id,
+                                     question_version=question.version, max_points=link.points,
+                                     position=position, option_order=order))
 
 
 def apply_answers(attempt, answers, flags):
@@ -52,39 +68,39 @@ def apply_answers(attempt, answers, flags):
 @attempt_bp.route("/course/<int:course_id>/quiz/<int:quiz_id>/start", methods=["POST"])
 @login_required(role="student")
 def start_attempt(user, course_id, quiz_id):
-    quiz = repo.quizzes.get_in_course(quiz_id, course_id)
+    quiz = Quiz.query.filter_by(id=quiz_id, course_id=course_id).first()
     back_to_list = redirect(url_for("quiz.course_quizzes", course_id=course_id))
     if not quiz:
         flash("Quiz not found.", "danger")
         return back_to_list
 
     # continue an unfinished attempt instead of creating a second one
-    unfinished = repo.attempts.unfinished(quiz.id, user.id)
-    if unfinished and not grading_service.auto_submit_if_expired(unfinished):
+    unfinished = QuizAttempt.query.filter_by(quiz_id=quiz.id, student_id=user.id, status="In Progress").first()
+    if unfinished and not auto_submit_if_expired(unfinished):
         return redirect(url_for("attempt.take_attempt", attempt_id=unfinished.id))
 
-    error = quiz_policy.check_can_start(quiz, user.id, request.form.get("passcode", ""))
+    error = quiz.check_can_start(user.id, request.form.get("passcode", ""))
     if error:
         flash(error, "danger")
         return back_to_list
 
-    attempt = repo.attempts.add(QuizAttempt(
-        quiz_id=quiz.id, student_id=user.id, attempt_no=repo.attempts.count_used(quiz.id, user.id) + 1,
-        started_at=now(), status="In Progress", extra_minutes=quiz_policy.extra_minutes_for(quiz, user.id)))
-    repo.attempts.flush()
+    attempt = QuizAttempt(quiz_id=quiz.id, student_id=user.id, attempt_no=quiz.attempts_used(user.id) + 1,
+                          started_at=now(), status="In Progress")
+    db.session.add(attempt)
+    db.session.flush()
     create_answers(attempt, quiz)
-    repo.commit()
+    db.session.commit()
     return redirect(url_for("attempt.take_attempt", attempt_id=attempt.id))
 
 
 @attempt_bp.route("/attempt/<int:attempt_id>")
 @login_required(role="student")
 def take_attempt(user, attempt_id):
-    attempt = repo.attempts.owned_by(user.id, attempt_id)
+    attempt = get_own_attempt(user, attempt_id)
     if not attempt:
         flash("Attempt not found.", "danger")
         return redirect(url_for("course.dashboard"))
-    if grading_service.auto_submit_if_expired(attempt):
+    if auto_submit_if_expired(attempt):
         flash("Time is over, your attempt was submitted automatically.", "warning")
     if not attempt.in_progress:
         return redirect(url_for("grading.attempt_result", attempt_id=attempt.id))
@@ -103,10 +119,10 @@ def take_attempt(user, attempt_id):
 def autosave(user, attempt_id):
     """FR13 - the browser sends the draft answers every 15 seconds.
     Only an answer that gets the 'saved' reply from here counts as saved."""
-    attempt = repo.attempts.owned_by(user.id, attempt_id)
+    attempt = get_own_attempt(user, attempt_id)
     if not attempt:
         return jsonify(status="error", message="Attempt not found."), 404
-    if grading_service.auto_submit_if_expired(attempt) or not attempt.in_progress:
+    if auto_submit_if_expired(attempt) or not attempt.in_progress:
         return jsonify(status="submitted", redirect=url_for("grading.attempt_result", attempt_id=attempt.id))
 
     data = request.get_json(silent=True)
@@ -115,14 +131,14 @@ def autosave(user, attempt_id):
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
     flags = data.get("flags") if isinstance(data.get("flags"), dict) else {}
     apply_answers(attempt, answers, flags)
-    repo.commit()
+    db.session.commit()
     return jsonify(status="saved", saved_at=now().strftime("%H:%M:%S"), remaining=attempt.remaining_seconds())
 
 
 @attempt_bp.route("/attempt/<int:attempt_id>/submit", methods=["POST"])
 @login_required(role="student")
 def submit_attempt(user, attempt_id):
-    attempt = repo.attempts.owned_by(user.id, attempt_id)
+    attempt = get_own_attempt(user, attempt_id)
     if not attempt:
         flash("Attempt not found.", "danger")
         return redirect(url_for("course.dashboard"))
@@ -133,7 +149,7 @@ def submit_attempt(user, attempt_id):
     late = (now() - attempt.deadline()).total_seconds() > grace
     if late:
         # too late: nothing from this request is accepted, the autosaved answers are graded
-        grading_service.grade_attempt(attempt, auto=True)
+        grade_attempt(attempt, auto=True)
         flash("Time was already over, so we graded the answers that were saved before the time ended.", "warning")
     else:
         answers, flags = {}, {}
@@ -144,6 +160,6 @@ def submit_attempt(user, attempt_id):
             if f"flag_{answer.question_id}" in request.form:
                 flags[str(answer.question_id)] = request.form[f"flag_{answer.question_id}"] == "1"
         apply_answers(attempt, answers, flags)
-        grading_service.grade_attempt(attempt, auto=attempt.remaining_seconds() == 0)
+        grade_attempt(attempt, auto=attempt.remaining_seconds() == 0)
         flash("Your attempt was submitted.", "success")
     return redirect(url_for("grading.attempt_result", attempt_id=attempt.id))

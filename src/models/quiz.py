@@ -1,6 +1,6 @@
 from datetime import timedelta
 from models import db
-from utils import now
+from utils import now, fmt_dt
 
 DIFFICULTIES = ("Easy", "Medium", "Hard")
 
@@ -61,19 +61,19 @@ class Question(QuestionContent, db.Model):
         """The question exactly as it was in the given version (FR07)."""
         if version_number == self.version:
             return self
-        old = next((v for v in self.versions if v.version_number == version_number), None)
+        old = QuestionVersion.query.filter_by(question_id=self.id, version_number=version_number).first()
         return old or self
 
-    def snapshot(self):
-        """A QuestionVersion with the current content. The repository saves it before an edit (FR07)."""
-        return QuestionVersion(
+    def save_snapshot(self):
+        """Copy the current content into question_versions before an edit."""
+        db.session.add(QuestionVersion(
             question_id=self.id, version_number=self.version,
             question_text=self.question_text, qtype=self.qtype,
             option_a=self.option_a, option_b=self.option_b,
             option_c=self.option_c, option_d=self.option_d,
             correct_option=self.correct_option, points=self.points,
             explanation=self.explanation, expected_answer=self.expected_answer,
-        )
+        ))
 
 
 class QuestionVersion(QuestionContent, db.Model):
@@ -147,6 +147,28 @@ class Quiz(db.Model):
             return self.close_time is not None and at > self.close_time
         return True
 
+    def attempts_used(self, student_id):
+        return QuizAttempt.query.filter_by(quiz_id=self.id, student_id=student_id).count()
+
+    def check_can_start(self, student_id, passcode, at=None):
+        """Returns None if the student may start, otherwise the error message to show."""
+        from models.user_course import Enrollment
+        at = at or now()
+        if not self.is_published:
+            return "This quiz is not available yet."
+        if not Enrollment.query.filter_by(student_id=student_id, course_id=self.course_id).first():
+            return "You must be enrolled in this course to take its quizzes."
+        state = self.availability(at)
+        if state == "not_open":
+            return f"This quiz opens on {fmt_dt(self.open_time)}."
+        if state == "closed":
+            return "This quiz is closed."
+        if self.passcode and (passcode or "").strip() != self.passcode:
+            return "Incorrect passcode."
+        if self.attempts_used(student_id) >= self.max_attempts:
+            return "You have used all your attempts for this quiz."
+        return None
+
     def statistics(self):
         """FR20 - average and score distribution of the graded attempts.
         Returns None when there is nothing graded yet."""
@@ -154,7 +176,7 @@ class Quiz(db.Model):
         if not graded:
             return None
         percents = [a.percent for a in graded]
-        labels = ["0-20", "20-40", "40-60", "60-80", "80-100"]
+        buckets = [("0-20", 0), ("20-40", 0), ("40-60", 0), ("60-80", 0), ("80-100", 0)]
         counts = [0] * 5
         for p in percents:
             counts[min(int(p // 20), 4)] += 1
@@ -165,24 +187,8 @@ class Quiz(db.Model):
             "highest": max(percents),
             "lowest": min(percents),
             "pass_rate": round(passed / len(graded) * 100, 1),
-            "distribution": list(zip(labels, counts)),
+            "distribution": [(label, counts[i]) for i, (label, _) in enumerate(buckets)],
         }
-
-
-class Accommodation(db.Model):
-    """FR22 - extra time and/or extra attempts that the instructor gives to one student for one quiz."""
-    __tablename__ = "accommodations"
-    id = db.Column(db.Integer, primary_key=True)
-    quiz_id = db.Column(db.Integer, db.ForeignKey("quizzes.id"), nullable=False)
-    student_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    extra_minutes = db.Column(db.Integer, default=0, nullable=False)
-    extra_attempts = db.Column(db.Integer, default=0, nullable=False)
-    created_at = db.Column(db.DateTime, default=now)
-
-    student = db.relationship("User")
-    quiz = db.relationship("Quiz", backref=db.backref("accommodations", lazy=True, cascade="all, delete-orphan"))
-
-    __table_args__ = (db.UniqueConstraint("quiz_id", "student_id", name="uq_accommodation_quiz_student"),)
 
 
 class QuizAttempt(db.Model):
@@ -197,7 +203,6 @@ class QuizAttempt(db.Model):
     started_at = db.Column(db.DateTime, default=now, nullable=False)
     submitted_at = db.Column(db.DateTime, nullable=True)
     auto_submitted = db.Column(db.Boolean, default=False, nullable=False)
-    extra_minutes = db.Column(db.Integer, default=0, nullable=False)   # FR22 - accommodation given when the attempt started
 
     student = db.relationship("User")
     answers = db.relationship("AttemptAnswer", backref="attempt", lazy=True,
@@ -208,7 +213,7 @@ class QuizAttempt(db.Model):
         return self.status == "In Progress"
 
     def deadline(self):
-        return self.started_at + timedelta(minutes=self.quiz.time_limit_minutes + self.extra_minutes)
+        return self.started_at + timedelta(minutes=self.quiz.time_limit_minutes)
 
     def remaining_seconds(self, at=None):
         at = at or now()
