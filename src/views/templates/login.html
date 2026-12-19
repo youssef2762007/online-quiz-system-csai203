@@ -9,12 +9,12 @@
                 <h3 class="card-title text-center mb-4">Sign In</h3>
                 <form method="POST" action="{{ url_for('auth.login') }}">
                     <div class="mb-3">
-                        <label class="form-label">Email Address</label>
-                        <input type="email" name="email" class="form-control" placeholder="name@zewailcity.edu.eg" required>
+                        <label for="fld1" class="form-label">Email Address</label>
+                        <input id="fld1" type="email" name="email" class="form-control" placeholder="name@zewailcity.edu.eg" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Password</label>
-                        <input type="password" name="password" class="form-control" required>
+                        <label for="fld2" class="form-label">Password</label>
+                        <input id="fld2" type="password" name="password" class="form-control" required>
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Login</button>
                 </form>
