@@ -1,25 +1,27 @@
 import re
+import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 import bcrypt
 import jwt
-from flask import (Blueprint, current_app, flash, g, make_response, redirect,
+from flask import (Blueprint, current_app, flash, g, jsonify, make_response, redirect,
                    render_template, request, url_for)
 
 from models import db
-from models.user_course import User
+from models.user_course import RevokedToken, User
 
 auth_bp = Blueprint("auth", __name__)
 
 EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$")
 
 
-def generate_token(user):
+def generate_token(user, jti=None):
     minutes = current_app.config.get("JWT_EXPIRATION_MINUTES", 30)
     payload = {
         "user_id": user.id,
         "role": user.role,
+        "jti": jti or uuid.uuid4().hex,   # same id for the whole session, so logout revokes all renewals
         "iat": datetime.now(timezone.utc),
         "exp": datetime.now(timezone.utc) + timedelta(minutes=minutes),
     }
@@ -43,9 +45,11 @@ def get_current_user():
         return None
     except jwt.InvalidTokenError:
         return None
+    if RevokedToken.query.filter_by(jti=data.get("jti", "")).first():
+        return None          # the user already logged out with this token
     user = db.session.get(User, data["user_id"])
     if user:
-        g.renewed_token = generate_token(user)
+        g.renewed_token = generate_token(user, data.get("jti"))
     return user
 
 
@@ -63,6 +67,9 @@ def login_required(role=None):
         def wrapper(*args, **kwargs):
             user = get_current_user()
             if not user:
+                if request.is_json:
+                    # autosave calls come from JavaScript, so they get a JSON answer and not a redirect
+                    return jsonify(status="unauthorized", message="Please log in again."), 401
                 if g.get("session_expired"):
                     flash("Your session expired after 30 minutes of inactivity. Please log in again.", "warning")
                 else:
@@ -112,7 +119,7 @@ def register():
         flash(error, "danger")
         return redirect(url_for("auth.register_page"))
 
-    hashed_pw = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    hashed_pw = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=current_app.config["BCRYPT_ROUNDS"])).decode("utf-8")
     new_user = User(full_name=full_name, email=email, password_hash=hashed_pw, role=role)
     db.session.add(new_user)
     db.session.commit()
@@ -145,6 +152,16 @@ def login():
 
 @auth_bp.route("/logout", methods=["GET"])
 def logout():
+    # revoke the token on the server too, not only delete the cookie (FR02)
+    token = request.cookies.get("access_token")
+    if token:
+        try:
+            data = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
+            if data.get("jti") and not RevokedToken.query.filter_by(jti=data["jti"]).first():
+                db.session.add(RevokedToken(jti=data["jti"]))
+                db.session.commit()
+        except jwt.InvalidTokenError:
+            pass
     response = make_response(redirect(url_for("auth.login_page")))
     response.delete_cookie("access_token")
     flash("You have been logged out.", "info")

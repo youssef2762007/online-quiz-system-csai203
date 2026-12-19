@@ -9,16 +9,16 @@
             <div class="card-body">
                 <form method="POST" action="{{ url_for('course.create_course') }}">
                     <div class="mb-3">
-                        <label class="form-label">Course Code</label>
-                        <input type="text" name="course_code" class="form-control" placeholder="e.g. CSAI203" required>
+                        <label for="fld1" class="form-label">Course Code</label>
+                        <input id="fld1" type="text" name="course_code" class="form-control" placeholder="e.g. CSAI203" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Course Title</label>
-                        <input type="text" name="title" class="form-control" placeholder="Software Engineering" required>
+                        <label for="fld2" class="form-label">Course Title</label>
+                        <input id="fld2" type="text" name="title" class="form-control" placeholder="Software Engineering" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Description</label>
-                        <textarea name="description" class="form-control" rows="3"></textarea>
+                        <label for="fld3" class="form-label">Description</label>
+                        <textarea id="fld3" name="description" class="form-control" rows="3"></textarea>
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Create Course</button>
                 </form>
