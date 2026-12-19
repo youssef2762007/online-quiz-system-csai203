@@ -9,22 +9,22 @@
                 <h3 class="card-title text-center mb-4">Create Account</h3>
                 <form method="POST" action="{{ url_for('auth.register') }}">
                     <div class="mb-3">
-                        <label class="form-label">Full Name</label>
-                        <input type="text" name="full_name" class="form-control" required>
+                        <label for="fld1" class="form-label">Full Name</label>
+                        <input id="fld1" type="text" name="full_name" class="form-control" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Email Address</label>
-                        <input type="email" name="email" class="form-control" placeholder="name@{{ domain }}" required>
+                        <label for="fld2" class="form-label">Email Address</label>
+                        <input id="fld2" type="email" name="email" class="form-control" placeholder="name@{{ domain }}" required>
                         <div class="form-text">Use your university email.</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Password</label>
-                        <input type="password" name="password" class="form-control" minlength="8" required>
+                        <label for="fld3" class="form-label">Password</label>
+                        <input id="fld3" type="password" name="password" class="form-control" minlength="8" required>
                         <div class="form-text">At least 8 characters, with letters and numbers.</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Role</label>
-                        <select name="role" class="form-select" required>
+                        <label for="fld4" class="form-label">Role</label>
+                        <select id="fld4" name="role" class="form-select" required>
                             <option value="student">Student</option>
                             <option value="instructor">Instructor</option>
                         </select>

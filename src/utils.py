@@ -24,9 +24,24 @@ def to_int(value, default=None):
         return default
 
 
+def to_float(value, default=None):
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
 def fmt_dt(value):
     return value.strftime("%d %b %Y, %H:%M") if value else "-"
 
 
 def input_dt(value):
     return value.strftime(DT_FORMAT) if value else ""
+
+
+def csv_safe(value):
+    """Cells that start with = + - @ can run as formulas in Excel, so we put a quote before them."""
+    text = "" if value is None else str(value)
+    if text and text[0] in "=+-@\t\r":
+        return "'" + text
+    return text
