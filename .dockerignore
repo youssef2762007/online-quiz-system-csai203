@@ -1,0 +1,9 @@
+.git
+.github
+docs
+tests
+**/__pycache__
+**/*.pyc
+src/instance
+src/quiz_system.db
+*.db

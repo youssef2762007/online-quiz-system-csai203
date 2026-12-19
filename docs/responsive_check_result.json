@@ -1,0 +1,223 @@
+{
+  "browser": "Chromium (Playwright)",
+  "pages_checked": 36,
+  "pages_with_sideways_scroll": 0,
+  "details": [
+    {
+      "size": "mobile-360",
+      "page": "login",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "student quiz list",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "attempt page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "result page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "instructor dashboard",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "question bank",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "quiz manage",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "gradebook",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "mobile-360",
+      "page": "statistics",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "login",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "student quiz list",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "attempt page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "result page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "instructor dashboard",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "question bank",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "quiz manage",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "gradebook",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "tablet-768",
+      "page": "statistics",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "login",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "student quiz list",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "attempt page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "result page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "instructor dashboard",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "question bank",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "quiz manage",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "gradebook",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1366",
+      "page": "statistics",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "login",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "student quiz list",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "attempt page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "result page",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "instructor dashboard",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "question bank",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "quiz manage",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "gradebook",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    },
+    {
+      "size": "desktop-1920",
+      "page": "statistics",
+      "sideways_scroll": false,
+      "overflow_px": 0
+    }
+  ]
+}
