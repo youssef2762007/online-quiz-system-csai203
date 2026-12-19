@@ -1,0 +1,90 @@
+{# Form pieces used by the question bank page and by the quiz page (FR04, FR05, FR07) #}
+
+{% macro type_boxes(q=None, suffix='') %}
+    {% set t = q.qtype if q else 'mcq' %}
+    {% if t == 'mcq' %}
+    <div id="box-mcq{{ suffix }}">
+        {% for letter in ['A','B','C','D'] %}
+        <div class="input-group input-group-sm mb-1"><span class="input-group-text">{{ letter }}</span>
+            <input type="text" name="option_{{ letter|lower }}" class="form-control"
+                   value="{{ (q.option_text(letter) or '') if q else '' }}"
+                   placeholder="Option {{ letter }}{{ ' (optional)' if letter in ['C','D'] }}"></div>
+        {% endfor %}
+        <select name="correct_option" class="form-select form-select-sm mb-2" aria-label="Correct option">
+            <option value="">Correct option...</option>
+            {% for letter in ['A','B','C','D'] %}<option value="{{ letter }}" {{ 'selected' if q and q.correct_option == letter }}>Correct: {{ letter }}</option>{% endfor %}
+        </select>
+    </div>
+    {% elif t == 'tf' %}
+    <select name="tf_correct" class="form-select form-select-sm mb-2" aria-label="Correct answer">
+        <option value="">Correct answer...</option>
+        <option value="True" {{ 'selected' if q and q.correct_option == 'A' }}>Correct answer: True</option>
+        <option value="False" {{ 'selected' if q and q.correct_option == 'B' }}>Correct answer: False</option>
+    </select>
+    {% else %}
+    <input type="text" name="expected_answer" class="form-control form-control-sm mb-2"
+           placeholder="Expected answer / grading guidance (optional)" value="{{ q.expected_answer or '' if q else '' }}">
+    {% endif %}
+{% endmacro %}
+
+{% macro edit_form(q, action, link_points=None) %}
+<form method="POST" class="mt-2" action="{{ action }}">
+    <input type="text" name="question_text" class="form-control form-control-sm mb-1" value="{{ q.question_text }}" required aria-label="Question text">
+    {{ type_boxes(q) }}
+    <div class="row g-1 mb-1">
+        <div class="col-7"><input type="text" name="topic" class="form-control form-control-sm" value="{{ q.topic }}" placeholder="Topic" aria-label="Topic" required></div>
+        <div class="col-5"><select name="difficulty" class="form-select form-select-sm" aria-label="Difficulty">
+            {% for d in ['Easy','Medium','Hard'] %}<option {{ 'selected' if q.difficulty == d }}>{{ d }}</option>{% endfor %}</select></div>
+    </div>
+    <input type="text" name="explanation" class="form-control form-control-sm mb-1" placeholder="Explanation (optional)" value="{{ q.explanation or '' }}">
+    <div class="input-group input-group-sm w-50 mb-1"><span class="input-group-text">Points</span>
+        <input type="number" name="points" min="1" class="form-control" value="{{ link_points or q.points }}"></div>
+    <button type="submit" class="btn btn-sm btn-primary">Save changes (new version)</button>
+</form>
+{% endmacro %}
+
+{% macro new_form_fields(box_id='new') %}
+    <select name="qtype" id="qtype-{{ box_id }}" class="form-select mb-2" onchange="showType('{{ box_id }}')" aria-label="Question type">
+        <option value="mcq">Multiple choice</option>
+        <option value="tf">True / False</option>
+        <option value="sa">Short answer</option>
+    </select>
+    <textarea name="question_text" class="form-control mb-2" rows="2" placeholder="Question text" required aria-label="Question text"></textarea>
+    <div id="mcq-{{ box_id }}">
+        {% for letter in ['A','B','C','D'] %}
+        <div class="input-group input-group-sm mb-1"><span class="input-group-text">{{ letter }}</span>
+            <input type="text" name="option_{{ letter|lower }}" class="form-control" placeholder="Option {{ letter }}{{ ' (optional)' if letter in ['C','D'] }}"></div>
+        {% endfor %}
+        <select name="correct_option" class="form-select form-select-sm mb-2" aria-label="Correct option">
+            <option value="">Correct option...</option>
+            {% for letter in ['A','B','C','D'] %}<option value="{{ letter }}">{{ letter }}</option>{% endfor %}
+        </select>
+    </div>
+    <div id="tf-{{ box_id }}" style="display:none">
+        <select name="tf_correct" class="form-select form-select-sm mb-2" aria-label="Correct answer">
+            <option value="">Correct answer...</option><option value="True">True</option><option value="False">False</option>
+        </select>
+    </div>
+    <div id="sa-{{ box_id }}" style="display:none">
+        <input type="text" name="expected_answer" class="form-control form-control-sm mb-2" placeholder="Expected answer / grading guidance (optional)">
+    </div>
+    <div class="row g-1 mb-2">
+        <div class="col-7"><input type="text" name="topic" class="form-control form-control-sm" placeholder="Topic (required)" required aria-label="Topic"></div>
+        <div class="col-5"><select name="difficulty" class="form-select form-select-sm" aria-label="Difficulty">
+            <option>Easy</option><option selected>Medium</option><option>Hard</option></select></div>
+    </div>
+    <input type="text" name="explanation" class="form-control form-control-sm mb-2" placeholder="Explanation (optional)">
+    <div class="input-group input-group-sm w-50 mb-2"><span class="input-group-text">Points</span>
+        <input type="number" name="points" min="1" value="1" class="form-control"></div>
+{% endmacro %}
+
+{% macro type_script() %}
+<script>
+function showType(id) {
+    var t = document.getElementById('qtype-' + id).value;
+    ['mcq', 'tf', 'sa'].forEach(function (k) {
+        document.getElementById(k + '-' + id).style.display = (k === t) ? 'block' : 'none';
+    });
+}
+</script>
+{% endmacro %}
