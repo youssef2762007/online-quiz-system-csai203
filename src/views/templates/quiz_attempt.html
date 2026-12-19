@@ -1,27 +1,57 @@
 {% extends "base.html" %}
 {% block title %}{{ quiz.title }}{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-light py-2">
+<div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-light py-2 flex-wrap gap-2" style="z-index:10">
     <h4 class="mb-0">{{ quiz.title }}</h4>
-    <span class="badge bg-dark fs-6">Time left: <span id="timer">--:--</span></span>
+    <div class="d-flex align-items-center gap-2">
+        <span id="saveStatus" class="small text-muted" role="status" aria-live="polite">Not saved yet</span>
+        <span class="badge bg-dark fs-6">Time left: <span id="timer">--:--</span></span>
+    </div>
 </div>
 {% if quiz.instructions %}<div class="alert alert-secondary">{{ quiz.instructions }}</div>{% endif %}
 
 <form method="POST" id="quizForm" action="{{ url_for('attempt.submit_attempt', attempt_id=attempt.id) }}">
+<div class="row">
+    <div class="col-lg-3 mb-3 order-lg-2">
+        <div class="card shadow-sm sticky-top" style="top:70px">
+            <div class="card-header fw-bold py-2">Questions</div>
+            <div class="card-body py-2">
+                <div id="panel" class="d-flex flex-wrap gap-1 mb-2">
+                    {% for item in questions %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary panel-btn" data-qid="{{ item.id }}"
+                            style="width:42px" title="Go to question {{ loop.index }}">{{ loop.index }}</button>
+                    {% endfor %}
+                </div>
+                <div class="small text-muted">
+                    <span class="badge bg-success">&nbsp;</span> Answered
+                    <span class="badge bg-secondary">&nbsp;</span> Unanswered
+                    <span class="badge bg-warning">&nbsp;</span> Flagged
+                </div>
+                <div class="small mt-1">Answered: <span id="countAnswered">0</span> / {{ questions|length }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-9 order-lg-1">
     {% for item in questions %}
     {% set c = item.content %}
-    <div class="card shadow-sm mb-3">
+    <div class="card shadow-sm mb-3 qcard" id="q-{{ item.id }}" data-qid="{{ item.id }}" data-type="{{ c.qtype }}">
         <div class="card-body">
-            <div class="d-flex justify-content-between">
-                <h6>Question {{ loop.index }}</h6><small class="text-muted">{{ c.points }} pt</small>
+            <div class="d-flex justify-content-between align-items-start">
+                <h6>Question {{ loop.index }}</h6>
+                <div>
+                    <small class="text-muted me-2">{{ '%g' % attempt.answers[loop.index0].max_points }} pt</small>
+                    <button type="button" class="btn btn-sm btn-outline-warning flag-btn" data-qid="{{ item.id }}" aria-pressed="false">Flag</button>
+                </div>
             </div>
+            <input type="hidden" name="flag_{{ item.id }}" id="flag-{{ item.id }}" value="{{ '1' if item.flagged else '0' }}">
             <p>{{ c.question_text }}</p>
             {% if c.qtype == 'sa' %}
-                <textarea name="q_{{ item.id }}" class="form-control answer" rows="3" placeholder="Write your answer"></textarea>
+                <textarea name="q_{{ item.id }}" class="form-control answer" rows="3" placeholder="Write your answer" aria-label="Answer to question {{ loop.index }}">{{ item.text }}</textarea>
             {% else %}
-                {% for letter, text in c.option_list() %}
+                {% for letter, text in item.options %}
                 <div class="form-check">
-                    <input class="form-check-input answer" type="radio" name="q_{{ item.id }}" id="q{{ item.id }}{{ letter }}" value="{{ letter }}">
+                    <input class="form-check-input answer" type="radio" name="q_{{ item.id }}" id="q{{ item.id }}{{ letter }}" value="{{ letter }}" {{ 'checked' if item.selected == letter }}>
                     <label class="form-check-label" for="q{{ item.id }}{{ letter }}">{{ text }}</label>
                 </div>
                 {% endfor %}
@@ -30,13 +60,20 @@
     </div>
     {% endfor %}
     <button type="submit" class="btn btn-success mb-4">Submit quiz</button>
+    </div>
+</div>
 </form>
 
 <script>
 var remaining = {{ remaining }};
+var autosaveUrl = "{{ url_for('attempt.autosave', attempt_id=attempt.id) }}";
+var autosaveMs = {{ autosave_seconds }} * 1000;
+var storeKey = 'quiz_draft_{{ attempt.id }}';
 var form = document.getElementById('quizForm');
+var statusEl = document.getElementById('saveStatus');
 var submitting = false;
 
+/* ---------- timer (FR15): the first value comes from the server ---------- */
 function show() {
     var m = Math.floor(remaining / 60), s = remaining % 60;
     document.getElementById('timer').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
@@ -47,17 +84,120 @@ setInterval(function () {
     if (remaining === 0 && !submitting) { submitting = true; form.submit(); }   // time is over
 }, 1000);
 
+/* ---------- read the page (answers + flags) ---------- */
+function cards() { return document.querySelectorAll('.qcard'); }
+
+function collect() {
+    var answers = {}, flags = {};
+    cards().forEach(function (card) {
+        var id = card.dataset.qid;
+        if (card.dataset.type === 'sa') {
+            answers[id] = card.querySelector('textarea').value;
+        } else {
+            var checked = card.querySelector('input[type=radio]:checked');
+            answers[id] = checked ? checked.value : '';
+        }
+        flags[id] = document.getElementById('flag-' + id).value === '1';
+    });
+    return { answers: answers, flags: flags };
+}
+
+function isAnswered(v) { return v !== undefined && v !== null && String(v).trim() !== ''; }
+
+/* ---------- question panel (FR14) ---------- */
+function refreshPanel() {
+    var data = collect(), count = 0;
+    document.querySelectorAll('.panel-btn').forEach(function (btn) {
+        var id = btn.dataset.qid, done = isAnswered(data.answers[id]), flagged = data.flags[id];
+        if (done) { count++; }
+        btn.className = 'btn btn-sm panel-btn ' + (done ? 'btn-success' : 'btn-outline-secondary') +
+                        (flagged ? ' border-warning border-3' : '');
+        btn.textContent = btn.textContent.replace(/\s*\u2691/, '') + (flagged ? ' \u2691' : '');
+    });
+    document.querySelectorAll('.flag-btn').forEach(function (b) {
+        var on = data.flags[b.dataset.qid];
+        b.textContent = on ? 'Unflag' : 'Flag';
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.classList.toggle('btn-warning', on);
+        b.classList.toggle('btn-outline-warning', !on);
+    });
+    document.getElementById('countAnswered').textContent = count;
+}
+
+document.querySelectorAll('.panel-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('q-' + btn.dataset.qid).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+});
+document.querySelectorAll('.flag-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var input = document.getElementById('flag-' + btn.dataset.qid);
+        input.value = input.value === '1' ? '0' : '1';      // flagging never changes the answer
+        changed();
+    });
+});
+
+/* ---------- autosave every 15 seconds (FR13) ---------- */
+function setStatus(text, cls) { statusEl.textContent = text; statusEl.className = 'small ' + cls; }
+
+function keepLocal(dirty) {
+    try { localStorage.setItem(storeKey, JSON.stringify({ data: collect(), dirty: dirty })); } catch (e) { /* storage blocked */ }
+}
+
+function changed() { keepLocal(true); refreshPanel(); }
+
+function sync() {
+    if (submitting) { return; }
+    var sent = JSON.stringify(collect());
+    setStatus('Saving...', 'text-muted');
+    fetch(autosaveUrl, { method: 'POST', credentials: 'same-origin',
+                         headers: { 'Content-Type': 'application/json' }, body: sent })
+        .then(function (r) { return r.json().then(function (j) { return { code: r.status, body: j }; }); })
+        .then(function (res) {
+            if (res.body.status === 'saved') {
+                setStatus('Saved at ' + res.body.saved_at, 'text-success');
+                if (JSON.stringify(collect()) === sent) { keepLocal(false); }   // nothing new since we sent it
+            } else if (res.body.status === 'submitted') {
+                submitting = true; window.location = res.body.redirect;
+            } else {
+                setStatus('Not saved - ' + (res.body.message || 'will try again'), 'text-danger');
+            }
+        })
+        .catch(function () { setStatus('Not saved - no connection, will try again', 'text-danger'); });
+}
+
+form.addEventListener('change', changed);
+form.addEventListener('input', changed);
+window.addEventListener('online', sync);
+setInterval(sync, autosaveMs);
+
+/* answers that were typed offline and never confirmed by the server come back from the browser */
+(function restore() {
+    try {
+        var stored = JSON.parse(localStorage.getItem(storeKey) || 'null');
+        if (stored && stored.dirty) {
+            cards().forEach(function (card) {
+                var id = card.dataset.qid, v = stored.data.answers[id];
+                if (card.dataset.type === 'sa') { card.querySelector('textarea').value = v || ''; }
+                else if (v) { var r = card.querySelector('input[value="' + v + '"]'); if (r) { r.checked = true; } }
+                document.getElementById('flag-' + id).value = stored.data.flags[id] ? '1' : '0';
+            });
+            setTimeout(sync, 500);
+        }
+    } catch (e) { /* ignore broken saved data */ }
+    refreshPanel();
+})();
+
+/* ---------- submit with warning (FR12) ---------- */
 form.addEventListener('submit', function (e) {
     if (submitting) { return; }
-    var names = {}, answered = {};
-    document.querySelectorAll('.answer').forEach(function (el) {
-        names[el.name] = true;
-        if ((el.type === 'radio' && el.checked) || (el.type !== 'radio' && el.value.trim() !== '')) { answered[el.name] = true; }
-    });
-    var missing = Object.keys(names).length - Object.keys(answered).length;
+    var data = collect(), missing = 0;
+    Object.keys(data.answers).forEach(function (id) { if (!isAnswered(data.answers[id])) { missing++; } });
     if (missing > 0 && !confirm('You have ' + missing + ' unanswered question(s). Submit anyway?')) {
         e.preventDefault();
+        return;
     }
+    try { localStorage.removeItem(storeKey); } catch (err) { /* ignore */ }
 });
 </script>
 {% endblock %}
