@@ -1,0 +1,12 @@
+services:
+  quiz-app:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-a-real-deployment}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-1}
+    volumes:
+      - quiz-data:/data
+volumes:
+  quiz-data:
