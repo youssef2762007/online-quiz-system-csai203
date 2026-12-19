@@ -15,12 +15,7 @@ from helpers import make_course, make_user, register   # noqa: E402
 
 @pytest.fixture
 def client():
-    app = create_app({
-        "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
-        "SECRET_KEY": "test-secret-key",
-        "BCRYPT_ROUNDS": 4,       # fast hashing only for the unit tests
-    })
+    app = create_app("testing")      # TestingConfig: in-memory database, fast bcrypt
     with app.test_client() as client:
         with app.app_context():
             db.create_all()

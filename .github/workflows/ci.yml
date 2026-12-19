@@ -6,7 +6,7 @@ on:
 
 jobs:
   tests:
-    name: Unit tests
+    name: Unit + integration tests and coverage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,8 +17,11 @@ jobs:
           cache-dependency-path: deployment/requirements.txt
       - name: Install dependencies
         run: pip install -r deployment/requirements.txt
-      - name: Run the unit tests
-        run: python -m pytest tests -v --cov=src --cov-report=term-missing
+      - name: Run all tests (unit tests + Flask test_client integration tests)
+        run: |
+          python -m pytest tests -v \
+            --cov=src/controllers --cov=src/repositories \
+            --cov-report=term-missing --cov-fail-under=80
 
   docker:
     name: Docker build

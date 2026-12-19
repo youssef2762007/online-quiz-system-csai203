@@ -6,39 +6,34 @@ if CURRENT_DIR not in sys.path:
     sys.path.insert(0, CURRENT_DIR)
 
 from flask import Flask, redirect, render_template, url_for
-from config import Config
-from models import db
+from config import CONFIG_MAP
+from extensions import db
 from utils import fmt_dt, input_dt
 
 
-def create_app(test_config=None):
+def create_app(config_name=None, overrides=None):
+    """Application Factory: builds a new app for the given environment ("development", "testing" or "production").
+    Nothing is created at import time, so every test can have its own app and its own database."""
+    config_name = config_name or os.environ.get("APP_CONFIG", "development")
+    if config_name not in CONFIG_MAP:
+        raise ValueError(f"Unknown configuration '{config_name}'. Use one of: {', '.join(CONFIG_MAP)}")
+
     template_dir = os.path.join(CURRENT_DIR, "views", "templates")
     static_dir = os.path.join(CURRENT_DIR, "views", "static")
     app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
-    app.config.from_object(Config)
-
-    if test_config:
-        app.config.update(test_config)
+    app.config.from_object(CONFIG_MAP[config_name])
+    if overrides:
+        app.config.update(overrides)
 
     db.init_app(app)
 
     # models must be imported before create_all() so every table is registered
-    import models.user_course
-    import models.quiz
+    import models.user_course  # noqa: F401
+    import models.quiz  # noqa: F401
 
-    from controllers.auth_controller import auth_bp
-    from controllers.course_controller import course_bp
-    from controllers.bank_controller import bank_bp
-    from controllers.quiz_controller import quiz_bp
-    from controllers.attempt_controller import attempt_bp
-    from controllers.grading_controller import grading_bp
-
-    app.register_blueprint(auth_bp)
-    app.register_blueprint(course_bp)
-    app.register_blueprint(bank_bp)
-    app.register_blueprint(quiz_bp)
-    app.register_blueprint(attempt_bp)
-    app.register_blueprint(grading_bp)
+    import repositories
+    from controllers import register_blueprints
+    register_blueprints(app)
 
     app.jinja_env.filters["dt"] = fmt_dt
     app.jinja_env.filters["input_dt"] = input_dt
@@ -61,7 +56,7 @@ def create_app(test_config=None):
 
     @app.errorhandler(500)
     def server_error(error):
-        db.session.rollback()          # never leave a half finished transaction behind (NFR04)
+        repositories.rollback()        # never leave a half finished transaction behind (NFR04)
         return render_template("error.html", code=500,
                                message="Something went wrong on our side. Your saved answers are safe."), 500
 
@@ -76,5 +71,5 @@ def create_app(test_config=None):
 
 
 if __name__ == "__main__":
-    application = create_app()
+    application = create_app("development")
     application.run(debug=True, port=5000)

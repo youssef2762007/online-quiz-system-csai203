@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Grade attempt - {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h4 class="mb-0">Grade: {{ attempt.student.full_name }} - {{ quiz.title }} (attempt {{ attempt.attempt_no }})</h4>
+    <a href="{{ url_for('grading.gradebook', course_id=quiz.course_id, quiz_id=quiz.id) }}" class="btn btn-outline-secondary btn-sm">Back to gradebook</a>
+</div>
+<p class="text-muted">Current score: {{ attempt.score|round(1) }} / {{ attempt.max_score|round(1) }} - status: {{ attempt.status }}.
+    MCQ and True/False are graded automatically. Give points for each short answer (0 up to its maximum) and write feedback if you want.</p>
+
+<form method="POST" action="{{ url_for('grading.save_grades', attempt_id=attempt.id) }}">
+    {% for a in attempt.answers %}
+    {% set c = a.content %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between">
+                <h6>Question {{ loop.index }} <span class="badge bg-info text-dark">{{ c.type_label }}</span></h6>
+                <small class="text-muted">max {{ a.max_points|round(1) }} pt</small>
+            </div>
+            <p>{{ c.question_text }}</p>
+            {% if c.qtype == 'sa' %}
+                <div class="border rounded p-2 bg-light mb-2"><strong>Student answer:</strong><br>{{ a.text_response or '(no answer)' }}</div>
+                {% if c.expected_answer %}<div class="small text-muted mb-2">Expected / guidance: {{ c.expected_answer }}</div>{% endif %}
+                {% if a.text_response %}
+                <div class="input-group input-group-sm w-50 mb-2"><span class="input-group-text">Points</span>
+                    <input type="number" step="any" min="0" max="{{ a.max_points }}" name="points_{{ a.id }}" class="form-control"
+                           value="{{ a.points_awarded|round(2) if a.graded else '' }}" aria-label="Points for question {{ loop.index }}"></div>
+                {% endif %}
+            {% else %}
+                <div class="small mb-2">Student chose: <strong>{{ c.option_text(a.selected_option) or '(no answer)' }}</strong> -
+                    correct: {{ c.option_text(c.correct_option) }} - {{ a.points_awarded|round(1) }} pt</div>
+            {% endif %}
+            <textarea name="feedback_{{ a.id }}" class="form-control form-control-sm" rows="2" placeholder="Feedback for the student (optional)"
+                      aria-label="Feedback for question {{ loop.index }}">{{ a.feedback or '' }}</textarea>
+        </div>
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary mb-4">Save grades and feedback</button>
+</form>
+{% endblock %}

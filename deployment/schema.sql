@@ -1,4 +1,4 @@
--- Database schema of the Quiz System (SQLite). Generated from the SQLAlchemy models in src/models.
+-- Database schema of the Quiz System v2.0 (SQLite). Generated from the SQLAlchemy models in src/models.
 -- The app creates these tables by itself on start; this file is only for reading or manual setup.
 
 CREATE TABLE revoked_tokens (
@@ -74,6 +74,19 @@ CREATE TABLE quizzes (
 	FOREIGN KEY(course_id) REFERENCES courses (id)
 );
 
+CREATE TABLE accommodations (
+	id INTEGER NOT NULL, 
+	quiz_id INTEGER NOT NULL, 
+	student_id INTEGER NOT NULL, 
+	extra_minutes INTEGER NOT NULL, 
+	extra_attempts INTEGER NOT NULL, 
+	created_at DATETIME, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_accommodation_quiz_student UNIQUE (quiz_id, student_id), 
+	FOREIGN KEY(quiz_id) REFERENCES quizzes (id), 
+	FOREIGN KEY(student_id) REFERENCES users (id)
+);
+
 CREATE TABLE questions (
 	id INTEGER NOT NULL, 
 	bank_id INTEGER NOT NULL, 
@@ -108,6 +121,7 @@ CREATE TABLE quiz_attempts (
 	started_at DATETIME NOT NULL, 
 	submitted_at DATETIME, 
 	auto_submitted BOOLEAN NOT NULL, 
+	extra_minutes INTEGER NOT NULL, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(quiz_id) REFERENCES quizzes (id), 
 	FOREIGN KEY(student_id) REFERENCES users (id)

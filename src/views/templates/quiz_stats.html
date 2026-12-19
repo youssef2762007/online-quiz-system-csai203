@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Statistics - {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h4 class="mb-0">Statistics - {{ quiz.title }}</h4>
+    <div>
+        <a href="{{ url_for('grading.export_quiz', course_id=course.id, quiz_id=quiz.id) }}" class="btn btn-outline-success btn-sm">Export quiz CSV</a>
+        <a href="{{ url_for('grading.export_course', course_id=course.id) }}" class="btn btn-outline-success btn-sm">Export course CSV</a>
+        <a href="{{ url_for('grading.gradebook', course_id=course.id, quiz_id=quiz.id) }}" class="btn btn-outline-secondary btn-sm">Gradebook</a>
+    </div>
+</div>
+{% if not stats %}
+<div class="alert alert-info">There are no graded attempts for this quiz yet, so there are no statistics to show.</div>
+{% else %}
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card shadow-sm text-center"><div class="card-body"><div class="fs-3">{{ stats.count }}</div><div class="small text-muted">Graded attempts</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card shadow-sm text-center"><div class="card-body"><div class="fs-3">{{ stats.average }}%</div><div class="small text-muted">Average score</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card shadow-sm text-center"><div class="card-body"><div class="fs-3">{{ stats.highest }}% / {{ stats.lowest }}%</div><div class="small text-muted">Highest / lowest</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card shadow-sm text-center"><div class="card-body"><div class="fs-3">{{ stats.pass_rate }}%</div><div class="small text-muted">Pass rate</div></div></div></div>
+</div>
+<div class="card shadow-sm">
+    <div class="card-header fw-bold">Score distribution</div>
+    <div class="card-body">
+        {% set biggest = stats.distribution|map(attribute=1)|max %}
+        {% for label, n in stats.distribution %}
+        <div class="d-flex align-items-center mb-1">
+            <div style="width:70px">{{ label }}%</div>
+            <div class="flex-grow-1 bg-light border rounded" style="height:22px">
+                <div class="bg-primary rounded" style="height:100%; width: {{ (n / biggest * 100) if biggest else 0 }}%"></div></div>
+            <div class="ms-2" style="width:30px">{{ n }}</div>
+        </div>
+        {% endfor %}
+        <div class="small text-muted mt-2">Only attempts with the status Graded are counted.</div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

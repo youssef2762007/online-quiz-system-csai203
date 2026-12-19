@@ -67,6 +67,21 @@
 </div>
 
 <div class="col-lg-4">
+    <div class="card shadow-sm mb-3">
+        <div class="card-header fw-bold">Import questions from CSV</div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('bank.import_questions') }}" enctype="multipart/form-data">
+                <div class="row g-1 mb-2">
+                    <div class="col-6"><select name="course_id" class="form-select form-select-sm" aria-label="Course for the import" required>
+                        {% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if f.course == c.id }}>{{ c.course_code }}</option>{% endfor %}</select></div>
+                    <div class="col-6"><input type="text" name="bank_name" class="form-control form-control-sm" placeholder="Bank (Main bank)" aria-label="Bank name for the import"></div>
+                </div>
+                <input type="file" name="csv_file" accept=".csv,text/csv" class="form-control form-control-sm mb-2" aria-label="CSV file" required>
+                <button type="submit" class="btn btn-outline-primary btn-sm">Import</button>
+                <a href="{{ url_for('bank.import_template') }}" class="btn btn-link btn-sm">Download template</a>
+            </form>
+        </div>
+    </div>
     <div class="card shadow-sm">
         <div class="card-header fw-bold">Add a question to a bank</div>
         <div class="card-body">
